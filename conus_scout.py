@@ -62,6 +62,10 @@ def main():
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("dem", help="directory of .sdf/.sdf.bz2 tiles (or GeoTIFF)")
     p.add_argument("--out", default="region_top.csv", help="final merged CSV")
+    p.add_argument("--name-prefix", default=None,
+                   help="prefix for the site_name column in the merged CSV, "
+                        "producing names like <prefix>_r001 from the FINAL "
+                        "global rank (default: the --out filename stem)")
     p.add_argument("--top", type=int, default=1000,
                    help="global top-N to keep after merging (default 1000)")
     p.add_argument("--bounds", type=float, nargs=4,
@@ -189,12 +193,20 @@ def main():
             if len(kept) >= args.top:
                 break
 
-    fields = ["rank", "lat", "lon", "elev_m", "relief_m", "score_km2"]
+    stem = os.path.splitext(os.path.basename(args.out))[0]
+    prefix = args.name_prefix or "".join(
+        c if (c.isalnum() or c in "._-") else "_" for c in stem
+    ).strip("._-") or "conus"
+    fields = ["rank", "site_name", "lat", "lon", "elev_m", "relief_m",
+              "score_km2"]
     with open(args.out, "w", newline="") as f:
         w = csv.writer(f)
         w.writerow(fields)
         for rank, r in enumerate(kept, 1):
-            w.writerow([rank] + [r.get(k, "") for k in fields[1:]])
+            # names come from the FINAL merged rank; any site_name written
+            # by per-chunk runs is meaningless after dedup and is discarded
+            w.writerow([rank, f"{prefix}_r{rank:03d}"]
+                       + [r.get(k, "") for k in fields[2:]])
     total_s = time.time() - t_start
     print(f"Wrote top {len(kept)} sites to {args.out} "
           f"(total run duration {total_s:.1f} s)")

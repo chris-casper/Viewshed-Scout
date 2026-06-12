@@ -74,11 +74,14 @@ def build_kml(rows, doc_name):
     for i, r in enumerate(rows):
         lat, lon = float(r["lat"]), float(r["lon"])
         rank = r.get("rank", str(i + 1))
-        name = f"#{rank}"
+        site = (r.get("site_name") or "").strip()
+        name = site if site else f"#{rank}"
         if r.get("score_km2"):
             name += f" — {float(r['score_km2']):,.0f} km²"
 
         desc_lines = [f"<b>Rank {escape(rank)}</b>"]
+        if site:
+            desc_lines.insert(0, f"<b>{escape(site)}</b>")
         for key, label, unit in (("elev_m", "Elevation", "m"),
                                  ("relief_m", "Local relief", "m"),
                                  ("score_km2", "Visible area", "km²")):

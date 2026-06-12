@@ -422,6 +422,10 @@ def main():
     p.add_argument("dem", help="GeoTIFF/VRT DEM in EPSG:4326, OR a directory "
                                "of .sdf/.sdf.bz2 tiles")
     p.add_argument("--out", default="candidates.csv", help="output CSV path")
+    p.add_argument("--name-prefix", default=None,
+                   help="prefix for the site_name column, producing names "
+                        "like <prefix>_r001 (default: the --out filename "
+                        "stem, e.g. pa_candidates.csv -> pa_candidates_r001)")
     p.add_argument("--boundary", default=None,
                    help="GeoJSON polygon (e.g. state boundary): restrict "
                         "candidates to inside it, while rays still use the "
@@ -510,14 +514,19 @@ def main():
 
     order = np.argsort(scores)[::-1][:args.top]
     t = transform
+    prefix = args.name_prefix or re.sub(
+        r"[^A-Za-z0-9._-]+", "_",
+        os.path.splitext(os.path.basename(args.out))[0]).strip("._-") or "scout"
     with open(args.out, "w", newline="") as f:
         wcsv = csv.writer(f)
-        wcsv.writerow(["rank", "lat", "lon", "elev_m", "relief_m", "score_km2"])
+        wcsv.writerow(["rank", "site_name", "lat", "lon",
+                       "elev_m", "relief_m", "score_km2"])
         for rank, i in enumerate(order, 1):
             r, c = int(rows[i]), int(cols[i])
             lat = t.f + t.e * (r + 0.5)
             lon = t.c + t.a * (c + 0.5)
-            wcsv.writerow([rank, f"{lat:.5f}", f"{lon:.5f}",
+            wcsv.writerow([rank, f"{prefix}_r{rank:03d}",
+                           f"{lat:.5f}", f"{lon:.5f}",
                            f"{z[r, c]:.0f}", f"{relief[i]:.0f}",
                            f"{scores[i] / 1e6:.1f}"])
 

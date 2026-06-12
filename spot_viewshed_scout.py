@@ -36,6 +36,7 @@ score_km2 (approx visible area within --radius-km).
 import argparse
 import csv
 import math
+import os
 import sys
 import time
 import numpy as np
@@ -79,6 +80,9 @@ def main():
                    help="find candidates within this distance of the center "
                         "(default 25)")
     p.add_argument("--out", default="spot_candidates.csv", help="output CSV path")
+    p.add_argument("--name-prefix", default=None,
+                   help="prefix for the site_name column, producing names "
+                        "like <prefix>_r001 (default: the --out filename stem)")
     p.add_argument("--obs-height", type=float, default=10.0,
                    help="observer/antenna height above ground, m (default 10)")
     p.add_argument("--radius-km", type=float, default=80.0,
@@ -161,15 +165,20 @@ def main():
                   f"eta {(len(rows)-i-1)/rate:.0f}s)", flush=True)
 
     order = np.argsort(scores)[::-1][:args.top]
+    stem = os.path.splitext(os.path.basename(args.out))[0]
+    prefix = args.name_prefix or "".join(
+        c if (c.isalnum() or c in "._-") else "_" for c in stem
+    ).strip("._-") or "spot"
     with open(args.out, "w", newline="") as f:
         wcsv = csv.writer(f)
-        wcsv.writerow(["rank", "lat", "lon", "dist_km",
+        wcsv.writerow(["rank", "site_name", "lat", "lon", "dist_km",
                        "elev_m", "relief_m", "score_km2"])
         for rank, i in enumerate(order, 1):
             r, c = int(rows[i]), int(cols[i])
             lat = t.f + t.e * (r + 0.5)
             lon = t.c + t.a * (c + 0.5)
-            wcsv.writerow([rank, f"{lat:.5f}", f"{lon:.5f}",
+            wcsv.writerow([rank, f"{prefix}_r{rank:03d}",
+                           f"{lat:.5f}", f"{lon:.5f}",
                            f"{dist_km[i]:.1f}", f"{z[r, c]:.0f}",
                            f"{relief[i]:.0f}", f"{scores[i] / 1e6:.1f}"])
 
